@@ -1,0 +1,15 @@
+{
+  "name": "strange-brew",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Generated liquids in motion, in raw WebGL2.",
+  "scripts": {
+    "test": "node --test",
+    "format": "npx --yes prettier@3 --write .",
+    "export:esm": "node tools/export-esm.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Strange Brew</title>
+    <meta
+      name="description"
+      content="Generated liquids in motion: oil and water, lava lamp, mercury, ferrofluid and more, in raw WebGL2."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <canvas
+      id="c"
+      aria-label="Generated liquid in motion. Drag to stir it, tap to split a body or add one"
+    ></canvas>
+    <div class="name" id="name">
+      <h1 id="nt"></h1>
+      <p id="nn"></p>
+    </div>
+    <div class="hud" id="hud" hidden></div>
+    <div class="top">
+      <button
+        type="button"
+        id="fs"
+        title="Full screen (F)"
+        aria-label="Full screen"
+        aria-pressed="false"
+      >
+        <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      </button>
+      <button
+        type="button"
+        id="gear"
+        title="Controls (C)"
+        aria-label="Controls"
+        aria-expanded="true"
+        aria-controls="dock"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+          <circle cx="16" cy="7" r="2.6" />
+          <circle cx="8" cy="17" r="2.6" />
+        </svg>
+      </button>
+    </div>
+    <form class="dock" id="dock" aria-label="Controls">
+      <label
+        >Theme<select id="theme">
+          <option value="wander">All in turn</option>
+        </select></label
+      >
+      <label
+        >Behaviour<select id="move">
+          <option value="mix">Mixed</option>
+        </select></label
+      >
+      <label
+        >Pace<select id="pace">
+          <option value="0.6">Slower</option>
+          <option value="1" selected>Normal</option>
+          <option value="1.5">Faster</option>
+        </select></label
+      >
+      <label
+        >Quality<select id="qual">
+          <option value="auto">Auto (60 fps)</option>
+          <option value="ultra">Ultra</option>
+          <option value="high">High (1080p)</option>
+          <option value="low">Low</option>
+        </select></label
+      >
+      <label
+        >Background<select id="gnd">
+          <option value="auto">Match device</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select></label
+      >
+      <div class="btns">
+        <button type="submit" class="go" id="go">Play a behaviour</button
+        ><button type="button" id="fr" aria-pressed="false">Freeze</button
+        ><button type="button" id="nw">New scene</button
+        ><button type="button" id="th" aria-pressed="false">Timings</button
+        ><button type="button" id="fl" aria-pressed="true">Flowing colour</button
+        ><button type="button" id="tm" aria-pressed="false">Reduced motion</button>
+        <p>Drag to stir. Tap a body to split it or inject colour, tap empty space to add oil.</p>
+      </div>
+    </form>
+    <script src="src/shaders.js"></script>
+    <script src="src/themes.js"></script>
+    <script src="src/sim.js"></script>
+    <script src="src/engine.js"></script>
+    <script src="src/page.js"></script>
+  </body>
+</html>
