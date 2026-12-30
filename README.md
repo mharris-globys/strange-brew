@@ -13,7 +13,7 @@ Generated liquids in motion: bodies that join, neck, snap, split and shatter whi
 | Petri | Cells that creep, divide and crowd together |
 | Light Show | Backlit dye in a dish that rocks and is squeezed |
 | Mercury | Chrome beads that dart, snap together and scatter |
-| Ferrofluid | Black fluid that rises in rows of spikes and falls back |
+| Ferrofluid | Black fluid that rises in spikes wherever a hidden magnet passes |
 | Oil Slick | One thin film that stretches, tears into holes and heals |
 
 Each works on a dark and a light ground. Everything is generated from a seed; nothing loops.

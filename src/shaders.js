@@ -34,6 +34,8 @@ uniform sampler2D uNoise,uRamp;uniform vec4 uS;uniform vec2 uT;uniform float uDa
 /* how much of each other material: lamp wax, cells, dye, chrome | black fluid, film */
 uniform vec4 uW;uniform vec2 uX;
 uniform vec4 uF[3];uniform vec2 uFw[3];
+/* the magnets under the black fluid, fixed in the scene and not to any blob: place, reach, strength */
+uniform vec4 uMg[2];
 float field(vec2 c){float a=0.;for(int i=0;i<3;i++){if(uF[i].w<=0.)continue;float x=length(c-uF[i].xy)-uF[i].z,g=x/uFw[i].x;a+=uF[i].w*exp(-g*g)*(uFw[i].y>0.?.52+.48*cos(x*uFw[i].y):1.);}return clamp(a,0.,1.);}
 /* a film on water: its thickness in nanometres, and the colour that thickness reflects */
 float thick(vec2 p,vec2 fd){float t=uS.y;vec2 q=(p+fd)*1.25+vec2(3.1,-1.7)+vec2(t*.012,-t*.009),w=q;float f=1.;
@@ -117,14 +119,17 @@ uniform vec4 uL[56];uniform float uG;uniform vec4 uK[28];uniform ivec2 uKI[14];u
 /* uG: how clean the oil is, 1 for fresh foam: smooth colour, no marbling. uL: x y r hue | texture offset, opacity, core | strain | ripple of the outline, three and four times round; uK: ends | radii at the ends and the middle; uB: tightness, first group, merge, billow */
 /* spikes of a magnetic fluid. uF: centre of a train of rings, radius of the front, strength; uFw: width, rows per unit */
 
+/* what the magnets do at a place in the scene: xy the way and how far a spike there leans, away from the poles; z how high it stands.
+   Upright over a pole, longest half way out, gone beyond the reach. The blob a spike stands on has no say in it */
+vec3 magnet(vec2 c){vec3 o=vec3(0.);for(int i=0;i<2;i++){vec2 r=(c-uMg[i].xy)/uMg[i].z;float l=dot(r,r);o+=uMg[i].w*vec3(r/(sqrt(l+.12)*(1.+l)),1.-smoothstep(.40,1.,sqrt(l)));}return o;}
 /* leaning cones on a hexagonal lattice that goes with the fluid: xyz normal, w height; sd how far outside the nearest one */
 vec4 spikes(vec2 p,vec2 of,float d,vec2 g,float R,float lie,out float sd,out float am){
- const float H=.088,B=.047;vec2 u=p+of,ax=vec2(u.x-u.y*.57735,u.y*1.154701)/H,b=floor(ax+.5);vec4 best=vec4(0.,0.,1.,-1.);sd=1.;am=0.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==j&&i!=0)continue;vec2 h=b+vec2(i,j),c=vec2(h.x+h.y*.5,h.y*.866025)*H-of,q=p-c;float dc=d-dot(q,g),s=field(c)*lie*smoothstep(-.002,-.036,dc);if(s<.02)continue;
-  float e=1.-clamp(-dc/max(R*.8,.05),0.,1.);vec2 v=g*(.018+.098*e)*s;float r=B*(.75+.25*s),A=dot(v,v)-r*r,Bq=r*r-dot(q,v),C=dot(q,q)-r*r;
-  float t0=clamp(dot(q,v)/max(dot(v,v),1e-7),0.,1.);sd=min(sd,length(q-v*t0)-r*(1.-t0));
+ const float H=.088,B=.047;vec2 u=p+of-magnet(p).xy*.06,ax=vec2(u.x-u.y*.57735,u.y*1.154701)/H,b=floor(ax+.5);vec4 best=vec4(0.,0.,1.,-1.);sd=1.;am=0.;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==j&&i!=0)continue;vec2 h=b+vec2(i,j),c=vec2(h.x+h.y*.5,h.y*.866025)*H-of,q=p-c;float dc=length(g*max(d+R,.02)-q)-R;vec3 mg=magnet(c);float s=clamp(max(field(c),mg.z),0.,1.)*lie*smoothstep(-.002,-.036,dc);if(s<.02)continue;
+  vec2 v=mg.xy*.17*s;v*=min(1.,.13/max(length(v),1e-4));float r=B*(.75+.25*s),A=dot(v,v)-r*r,Bq=r*r-dot(q,v),C=dot(q,q)-r*r;
+  float V=max(length(v),1e-4),kr=min(r/V,.995),t0=clamp((dot(q,v)/V-abs(q.x*v.y-q.y*v.x)/V*kr/sqrt(1.-kr*kr))/V,0.,1.);if(r>=V)t0=0.;float se=length(q-v*t0)-r*(1.-t0);sd=min(sd,se);
   float D=Bq*Bq-A*C;if(D<0.)continue;float t=abs(A)<1e-7?-C/(2.*Bq):(-Bq+sqrt(D))/A;if(t<0.||t>1.)continue;
-  float z=t*s;if(z>best.w){vec2 m=(q-v*t)/max(r*(1.-t),1e-4);best=vec4(m,0.,z);am=s;}}
+  float z=t*s;if(z>best.w){vec2 m=(q-v*t)/max(r*(1.-t),1e-4);float cv=clamp(-se/(uS.x*1.4),0.,1.);best=vec4(mix(best.xy,m,cv),0.,mix(max(best.w,0.),z,cv));am=mix(am,s,cv);}}
  return best;}
 float sheet(float a,float w){return smoothstep(0.,w,a)*exp(-max(a,0.)*11.);}
 void main(){
@@ -158,8 +163,8 @@ void main(){
  }
  vec2 uv=U/max(C.x,1e-30);C/=max(C.x,1e-30);
  /* a neighbour pressing in, and a clean cut */
- for(int i=0;i<uN.z;i++){vec4 c=uD[i];vec2 q=p-c.xy;float l=length(q)+1e-5,e=c.z-l,h=clamp(.5+.5*(e-d)/c.w,0.,1.);d=mix(d,e,h)+c.w*h*(1.-h);g=mix(g,-q/l,h);}
- for(int i=0;i<uN.w;i++){vec4 c=uC[i*2],m=uC[i*2+1];vec2 x=p-c.zw,b=m.y*x+c.xy;float lb=length(b),ax=dot(x,c.xy),e=(m.y*dot(x,x)+2.*ax)/(lb+1.)-m.z*smoothstep(.80,1.5,-ax*m.y),h=clamp(.5+.5*(e-d)/m.x,0.,1.);d=mix(d,e,h)+m.x*h*(1.-h);g=mix(g,b/max(lb,1e-4),h);}
+ for(int i=0;i<uN.z;i++){vec4 c=uD[i];vec2 q=p-c.xy;float l=length(q)+1e-5,e=c.z-l,h=clamp(.5+.5*(e-d)/c.w,0.,1.);float hg=clamp(.5+.5*(e-d)/(c.w+1.3*max(-d,0.)),0.,1.);d=mix(d,e,h)+c.w*h*(1.-h);g=mix(g,-q/l,hg*hg*(3.-2.*hg));}
+ for(int i=0;i<uN.w;i++){vec4 c=uC[i*2],m=uC[i*2+1];vec2 x=p-c.zw,b=m.y*x+c.xy;float lb=length(b),ax=dot(x,c.xy),e=(m.y*dot(x,x)+2.*ax)/(lb+1.)-m.z*smoothstep(.80,1.5,-ax*m.y),h=clamp(.5+.5*(e-d)/m.x,0.,1.);float hg=clamp(.5+.5*(e-d)/(m.x+1.3*max(-d,0.)),0.,1.);d=mix(d,e,h)+m.x*h*(1.-h);g=mix(g,b/max(lb,1e-4),hg*hg*(3.-2.*hg));}
  float rough=uB.w,puff=0.;vec2 pg=vec2(0);
  if(rough>.002){
   vec2 b=uv*.40+vec2(.13,.41);float e=.008;puff=texture(uNoise,b).g;pg=vec2(texture(uNoise,b+vec2(e,0)).g-puff,texture(uNoise,b+vec2(0,e)).g-puff)/e;

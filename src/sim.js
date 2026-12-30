@@ -56,6 +56,12 @@
       kick: 0,
       wait: 0,
       wv: [],
+      /* the magnets under the black fluid: x, y, reach, strength */
+      mg: [
+        [0, 0, 0.62, 0],
+        [0, 0, 0.5, 0],
+      ],
+      pole: 0,
     };
     const U = (a, b) => a + (b - a) * R(),
       pick = (l) => l[Math.floor(R() * l.length)],
@@ -797,6 +803,19 @@
       const k = link(l, n, { rest: r * 0.4 });
       b.K.push(k);
       return k;
+    };
+    /* two magnets wander under the scene, slowly and each on its own path. Fluid that drifts over one rises there and sinks behind it */
+    const magnets = () => {
+      const t = S.t * 0.1,
+        a = S.pole;
+      for (let i = 0; i < 2; i++) {
+        const m = S.mg[i],
+          s = i ? -1 : 1;
+        m[0] =
+          hx * s * (0.42 + 0.34 * Math.sin(t * 0.83 + a + i * 2.1)) * Math.cos(t * 0.31 + a * 1.7);
+        m[1] = hy * 0.62 * Math.sin(t * (0.57 + 0.16 * i) + a * 2.3 + i * 2.6);
+        m[3] = 0.86 + 0.14 * Math.sin(t * (1.9 + 0.7 * i) + a);
+      }
     };
     const wave = (o) => {
       if (S.wv.length >= 3) return false;
@@ -2712,6 +2731,7 @@
     /* ---- one step of oil time ---- */
     function physics(dt) {
       S.t += dt;
+      magnets();
       const B = S.bodies,
         t = S.t;
       if (th.lamp && (S.mt = (S.mt || 0) - dt) < 0) {
@@ -3258,6 +3278,7 @@
       reset(t, seed) {
         if (seed != null) R = rng(seed);
         th = t;
+        S.pole = ((seed == null ? R() * 1e6 : seed) * 2.399963) % TAU;
         S.bodies.length =
           S.dots.length =
           S.tasks.length =
@@ -3266,6 +3287,7 @@
           S.cur.length =
             0;
         S.t = U(0, 50);
+        magnets();
         S.phase = 'hold';
         S.left = 1.2;
         S.slow = th.slow;

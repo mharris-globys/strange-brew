@@ -76,6 +76,26 @@ test('changes of speed are rare and gentle', () => {
   }
 });
 
+test('the magnets under the ferrofluid belong to the scene, not to a blob', () => {
+  const sim = scene(BREW_THEMES.find((t) => t.id === 'ferro'));
+  const [hx, hy] = sim.half;
+  const at = () => sim.S.mg.map(([x, y]) => [x, y]);
+  let before = at();
+  let fastest = 0;
+  for (let i = 0; i < 120 * 60; i++) {
+    sim.step(STEP);
+    const now = at();
+    now.forEach(([x, y], k) => {
+      assert.ok(Math.abs(x) < hx && Math.abs(y) < hy, 'a magnet left the picture');
+      fastest = Math.max(fastest, Math.hypot(x - before[k][0], y - before[k][1]) / STEP);
+    });
+    before = now;
+  }
+  assert.ok(fastest > 0.01 && fastest < 0.3, 'magnet speed ' + fastest);
+  sim.S.bodies.length = 0;
+  assert.deepEqual(at(), before);
+});
+
 test('Freeze stops the clock, and reduced motion keeps it slow', () => {
   const sim = scene(BREW_THEMES[0]);
   sim.S.freeze = true;

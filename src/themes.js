@@ -446,7 +446,7 @@
       id: 'ferro',
       swirl: 0.25,
       name: 'Ferrofluid',
-      note: 'Black fluid that rises in rows of spikes and falls back',
+      note: 'Black fluid that rises in spikes wherever a hidden magnet passes',
       firm: true,
       ferro: true,
       ramp: even([

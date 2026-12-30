@@ -447,7 +447,7 @@
         uC[o + 6] = c.far || 0;
       }
       /* overlapping lobes swell past their own circles, by at most log(count) / k */
-      const pad = 0.075 + b.rough * 0.12 + Math.log(1 + L.length + n) / b.k + (look.pad || 0),
+      const pad = 0.075 + b.rough * 0.12 + Math.log(1 + L.length + n) / b.k + 0.05 * look.mat[4],
         [hx, hy] = sim.half;
       x0 = Math.max(x0 - pad, -hx);
       y0 = Math.max(y0 - pad, -hy);
@@ -482,6 +482,7 @@
     }
     const wf = new Float32Array(12),
       wg = new Float32Array(6),
+      mg = new Float32Array(8),
       NONE = [0, 0, 0, 0, 0, 0],
       DARK = [
         [0, 0, 0],
@@ -534,6 +535,8 @@
         }
         gl.uniform4fv(u.uF, wf);
         gl.uniform2fv(u.uFw, wg);
+        for (let i = 0; i < 2; i++) mg.set(sim.S.mg[i], i * 4);
+        if (u.uMg) gl.uniform4fv(u.uMg, mg);
       }
       gl.uniform1i(u.uNoise, 0);
       gl.uniform1i(u.uRamp, 1);
