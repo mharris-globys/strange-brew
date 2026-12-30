@@ -22,6 +22,8 @@
     };
   }
 
+  /* constant speeds, as a share of the theme's full rate */
+  const STEADY = { slow: 0.45, normal: 0.72, fast: 1.15 };
   const MAXJ = 12;
   function create(themes, opts) {
     let R = rng(opts.seed || 1),
@@ -38,9 +40,12 @@
       dots: [],
       tasks: [],
       plan: [],
-      pace: 1,
       freeze: false,
       calm: false,
+      /* 'theme': as the theme likes it. Or for all: 'slow', 'normal', 'fast', constant, and 'vary', fast and slow by turns */
+      speed: 'theme',
+      /* the theme's own rate, eased when the theme changes */
+      rate: themes[0].speed,
       last: '',
       stir: null,
       jets: [],
@@ -327,7 +332,7 @@
         rest: b.rest,
         clean: b.clean,
         foam: b.foam,
-        apart: b.apart,
+        apart: th.sticky ? Math.max(b.apart || 0, S.t + 3.5) : b.apart,
       };
       const pa = body(La, Ka, o),
         pb = body(Lb, Kb, { ...o });
@@ -2444,7 +2449,8 @@
       if (th.lamp || th.slick) return;
       const g = gap();
       if (g.g < Math.max(0.3, th.size[1] * 1.15)) return;
-      if (crowd() < th.big[1] - th.big[0] + 1) {
+      const full = th.sticky && S.bodies.reduce((a, b) => a + area(b), 0) > th.cover * 1.3;
+      if (!full && crowd() < th.big[1] - th.big[0] + 1) {
         enter(g);
         return;
       }
@@ -2543,12 +2549,16 @@
         if (S.dots.length < th.dots) sprinkle(3);
         return;
       }
-      if (n < th.big[0] || (n < want && a < th.cover * Math.PI * 0.4))
+      if (
+        th.sticky
+          ? n < th.big[0] && a < th.cover * 1.3
+          : n < th.big[0] || (n < want && a < th.cover * Math.PI * 0.4)
+      )
         for (let i = clamp(th.big[0] - n, 1, 3); i > 0; i--) enter();
       const f = clamp(Math.sqrt((th.cover * 1.15) / Math.max(a, 0.05)), 0.88, 1.1);
       for (const b of S.bodies)
         if (!b.thin && !b.busy)
-          for (const l of b.L) l.rt = clamp(l.rt * f, 0.03, th.size[1] * 1.25);
+          for (const l of b.L) l.rt = clamp(l.rt * f, 0.03, th.size[1] * (th.sticky ? 1.4 : 1.25));
       if (n > th.big[1] + 2) {
         const l = free((b) => b.L.length === 1).sort((x, y) => area(x) - area(y));
         for (const b of l.slice(0, 2)) b.L[0].rt = 0.03;
@@ -2569,7 +2579,7 @@
       for (const b of S.bodies) {
         if (b.busy || b.thin || b.dying) continue;
         const c = centre(b),
-          roam = R() < 0.45,
+          roam = R() < (th.sticky ? 0.12 : 0.45),
           r = Math.sqrt(area(b) / Math.PI);
         let best = c,
           bs = -9;
@@ -2748,6 +2758,28 @@
                       break sink;
                     }
       }
+      /* magnetic fluid runs together: whatever touches becomes one, small ones swallowed, large ones joined side by side */
+      if (th.sticky && (S.mt = (S.mt || 0) - dt) < 0) {
+        S.mt = 0.12;
+        const l = free((b) => !(b.apart > S.t));
+        meet: for (let i = 0; i < l.length; i++)
+          for (let j = i + 1; j < l.length; j++) {
+            if (l[i].L.length + l[j].L.length > 9 || area(l[i]) + area(l[j]) > 1.9) continue;
+            for (const p of l[i].L)
+              for (const q of l[j].L)
+                if (!p.pin && !q.pin && dist(p, q) < p.r + q.r + 0.012) {
+                  const lobes = l[i].L.length + l[j].L.length;
+                  fuse(
+                    l[i],
+                    l[j],
+                    p,
+                    q,
+                    Math.min(p.r, q.r) < Math.max(p.r, q.r) * 0.7 || lobes > 3,
+                  );
+                  break meet;
+                }
+          }
+      }
       for (const b of B) {
         if (b.pool) {
           b.busy = 1;
@@ -2920,6 +2952,22 @@
           const a = B[i],
             b = B[j];
           if (a.mate === b || a.thin || b.thin || a.dying || b.dying) continue;
+          const drawn = th.sticky && !(a.apart > t) && !(b.apart > t) && area(a) + area(b) < 1.9;
+          if (drawn)
+            for (const p of a.L)
+              for (const q of b.L) {
+                const dx = q.x - p.x,
+                  dy = q.y - p.y,
+                  d = Math.hypot(dx, dy) || 1e-4,
+                  gap = d - p.r - q.r;
+                if (gap > 0.34 || p.pin || q.pin) continue;
+                const v = 0.13 * (1 - Math.max(gap, 0) / 0.34),
+                  w = (q.r * q.r) / (p.r * p.r + q.r * q.r);
+                p.fx += (dx / d) * v * w;
+                p.fy += (dy / d) * v * w;
+                q.fx -= (dx / d) * v * (1 - w);
+                q.fy -= (dy / d) * v * (1 - w);
+              }
           const held = a.into === b || b.into === a,
             sib = a.grp && a.grp === b.grp;
           if (sib || (a.z !== b.z && !held)) continue;
@@ -2951,7 +2999,7 @@
                   soft.dents.push({ x: h.x, y: h.y, r: (h.r + 0.009) * lie, o: m - d });
               }
               if (d < m && !held) {
-                const v = Math.min((m - d) * (a.foam || b.foam ? 7 : 4.5), 1.1),
+                const v = Math.min((m - d) * (drawn ? 0.4 : a.foam || b.foam ? 7 : 4.5), 1.1),
                   w = (q.r * q.r) / (p.r * p.r + q.r * q.r);
                 if (!p.to && !p.pin) {
                   p.fx -= (dx / d) * v * w * 1.6;
@@ -3035,12 +3083,12 @@
           k.rm = k.rm === -1 ? m : k.rm + (m - k.rm) * (1 - Math.exp(-dt * (k.snap ? 60 : 9)));
           /* a neck this thin cannot hold: it goes at once, slow motion or not */
           if (!b.hold && !b.thin && !k.drop && !(k.keep > t)) {
-            const wall = dt / Math.max(S.tempo * S.pace * th.speed, 0.03);
+            const wall = dt / Math.max(S.tempo * S.rate, 0.03);
             k.thin = k.rm < Math.max(0.011, mn * 0.42) ? (k.thin || 0) + wall : 0;
             if (k.snap || k.thin > 0.9 || k.rm < Math.max(0.0095, mn * 0.27)) {
               k.snap = Math.min(
                 1,
-                (k.snap || 0) + dt * Math.max(9, 4 / Math.max(S.tempo * S.pace * th.speed, 0.05)),
+                (k.snap || 0) + dt * Math.max(9, 4 / Math.max(S.tempo * S.rate, 0.05)),
               );
               if (k.snap >= 1) (snapped || (snapped = [])).push([b, k]);
             }
@@ -3178,15 +3226,12 @@
       S.phase = 'burst';
       S.left = Math.max(S.left, secs);
     };
+    const mode = () => (S.speed === 'vary' || Object.hasOwn(STEADY, S.speed) ? S.speed : th.time);
     function step(dt) {
-      const p = S.pace * th.speed,
-        goal = S.freeze
-          ? 0
-          : S.phase === 'hold'
-            ? Math.min(S.slow, S.calm ? 0.35 : 1)
-            : S.calm
-              ? 0.35
-              : 1;
+      const own = mode(),
+        top = own === 'vary' ? (S.phase === 'hold' ? S.slow : 1) : STEADY[own],
+        goal = S.freeze ? 0 : Math.min(top, S.calm ? 0.35 : top);
+      S.rate += (th.speed - S.rate) * (1 - Math.exp(-dt * 1.1));
       /* two easings in a row, so speed neither starts nor stops changing abruptly: about three seconds from one to the other */ const rate =
         1 - Math.exp(-dt * (S.freeze ? 4.5 : S.kick > 0 ? 5 : goal > S.aim ? 1.35 : 1.05));
       S.kick -= dt;
@@ -3194,7 +3239,7 @@
       S.tempo += (S.aim - S.tempo) * rate;
       if (S.freeze && S.tempo < 0.004) S.tempo = 0;
       S.brake += (S.brakeTo - S.brake) * (1 - Math.exp(-dt * (S.brakeTo < S.brake ? 9 : 0.9)));
-      const od = dt * S.tempo * p * S.brake;
+      const od = dt * S.tempo * S.rate * S.brake;
       if (!S.freeze) {
         S.left -= dt;
         if (S.phase === 'hold') {
@@ -3268,6 +3313,10 @@
       get theme() {
         return th;
       },
+      /* the speed in use: 'slow', 'normal', 'fast' or 'vary' */
+      get mode() {
+        return mode();
+      },
       theme_(t) {
         if (th.lamp && !t.lamp) unpool();
         for (const b of S.bodies) b.foam = t.petri ? 1 : 0;
@@ -3292,7 +3341,8 @@
         S.left = 1.2;
         S.slow = th.slow;
         S.wv.length = 0;
-        S.tempo = S.aim = th.slow;
+        S.tempo = S.aim = mode() === 'vary' ? th.slow : STEADY[mode()];
+        S.rate = th.speed;
         S.kick = 0;
         S.brake = S.brakeTo = 1;
         S.len = S.age = 0;

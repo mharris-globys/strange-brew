@@ -106,8 +106,8 @@
     $('go').textContent = v === 'mix' ? 'Play a behaviour' : 'Play: ' + M[v].toLowerCase();
     if (v !== 'mix') play();
   };
-  $('pace').onchange = () => {
-    S.pace = +$('pace').value;
+  $('speed').onchange = () => {
+    S.speed = $('speed').value;
   };
   $('qual').onchange = () => E.setQuality($('qual').value);
   $('dock').onsubmit = (e) => {
@@ -233,7 +233,13 @@
         ' bodies, ' +
         S.dots.length +
         ' bubbles, ' +
-        (S.freeze ? 'frozen' : S.phase === 'hold' ? 'slow motion' : 'full speed') +
+        (S.freeze
+          ? 'frozen'
+          : E.sim.mode !== 'vary'
+            ? E.sim.mode + ' speed'
+            : S.phase === 'hold'
+              ? 'slow motion'
+              : 'full speed') +
         (heard ? ', last: ' + heard.toLowerCase() : ''),
       E.soft ? 'software renderer: timings are not representative' : E.gpu,
     ]) {
@@ -243,7 +249,7 @@
     }
   }, 300);
   /* choices are kept in this browser */
-  const ids = ['theme', 'pace', 'qual', 'gnd'],
+  const ids = ['theme', 'speed', 'qual', 'gnd'],
     KEY = 'strange-brew';
   let kept = {};
   try {
@@ -263,7 +269,7 @@
   const first = $('theme').value;
   if (first !== 'wander') at = T.findIndex((t) => t.id === first);
   else at = Math.floor(Math.random() * T.length);
-  S.pace = +$('pace').value;
+  S.speed = $('speed').value;
   ground(true);
   E.setQuality($('qual').value);
   calm(matchMedia('(prefers-reduced-motion:reduce)').matches);

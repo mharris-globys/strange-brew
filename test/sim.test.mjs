@@ -54,6 +54,7 @@ test('a minute of every theme stays finite, populated and in motion', () => {
 test('changes of speed are rare and gentle', () => {
   for (const theme of BREW_THEMES) {
     const sim = scene(theme, 9);
+    sim.S.speed = 'vary';
     let changes = 0;
     let quick = true;
     let steepest = 0;
@@ -74,6 +75,69 @@ test('changes of speed are rare and gentle', () => {
     );
     assert.ok(steepest < 0.8, theme.id + ' changes speed too fast: ' + steepest);
   }
+});
+
+test('a constant speed is constant, and each theme has a speed of its own', () => {
+  const modes = ['slow', 'normal', 'fast', 'vary'];
+  const used = new Set(BREW_THEMES.map((t) => t.time));
+  for (const m of used) assert.ok(modes.includes(m), 'unknown speed ' + m);
+  assert.ok(used.has('vary') && used.size > 1, 'every theme keeps the same time');
+  for (const theme of BREW_THEMES) {
+    const sim = scene(theme, 4);
+    assert.equal(sim.mode, theme.time);
+    const rates = {};
+    for (const speed of ['slow', 'normal', 'fast']) {
+      sim.S.speed = speed;
+      for (let i = 0; i < 15 * 60; i++) sim.step(STEP);
+      rates[speed] = sim.S.tempo;
+      for (let i = 0; i < 30 * 60; i++) {
+        sim.step(STEP);
+        assert.ok(Math.abs(sim.S.tempo - rates[speed]) < 1e-3, theme.id + ' drifts at ' + speed);
+      }
+      assert.ok(finite(sim), theme.id);
+    }
+    assert.ok(rates.slow < rates.normal && rates.normal < rates.fast);
+    sim.S.speed = 'constructor';
+    assert.equal(sim.mode, theme.time);
+  }
+});
+
+test('a new theme eases to its own rate', () => {
+  const by = (id) => BREW_THEMES.find((t) => t.id === id);
+  const sim = scene(by('endless'));
+  sim.S.speed = 'normal';
+  for (let i = 0; i < 10 * 60; i++) sim.step(STEP);
+  const before = sim.S.rate * sim.S.tempo;
+  sim.theme_(by('mercury'));
+  sim.step(STEP);
+  assert.ok(Math.abs(sim.S.rate * sim.S.tempo - before) < 0.03, 'the speed jumped');
+  for (let i = 0; i < 8 * 60; i++) sim.step(STEP);
+  assert.ok(Math.abs(sim.S.rate - by('mercury').speed) < 0.01);
+});
+
+test('ferrofluid runs together, without filling the picture', () => {
+  const sim = scene(BREW_THEMES.find((t) => t.id === 'ferro'));
+  const [hx, hy] = sim.half;
+  const joined = new Set();
+  let largest = 0;
+  let cover = 0;
+  let n = 0;
+  for (let i = 0; i < 120 * 60; i++) {
+    sim.step(STEP);
+    if (i % 30) continue;
+    const areas = [];
+    for (const b of sim.S.bodies) {
+      if (b.n0 > 0) joined.add(b);
+      if (!b.thin && !b.dying) areas.push(b.L.reduce((a, l) => a + Math.PI * l.r * l.r, 0));
+    }
+    largest = Math.max(largest, ...areas);
+    cover += areas.reduce((a, b) => a + b, 0) / (4 * hx * hy);
+    n++;
+  }
+  assert.ok(joined.size >= 16, 'only ' + joined.size + ' joins in two minutes');
+  assert.ok(largest < 0.7 * 4 * hx * hy, 'one blob took over: ' + largest);
+  assert.ok(cover / n > 0.4 && cover / n < 0.9, 'cover ' + cover / n);
+  assert.ok(finite(sim));
 });
 
 test('the magnets under the ferrofluid belong to the scene, not to a blob', () => {

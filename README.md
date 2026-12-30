@@ -1,6 +1,6 @@
 # Strange Brew
 
-Generated liquids in motion: bodies that join, neck, snap, split and shatter while currents carry them, with time that slows but never stops. Raw WebGL2, no libraries, no build step, no network requests.
+Generated liquids in motion: bodies that join, neck, snap, split and shatter while currents carry them, at a steady speed or with time that slows but never stops. Raw WebGL2, no libraries, no build step, no network requests.
 
 **To run it, open `index.html` in a browser.** A static file server works too.
 
@@ -44,6 +44,7 @@ Choices are kept in this browser.
 Rules to keep when changing it:
 
 - No patch of screen may flash faster than 3 times a second. The engine watches its own picture and holds back when it gets near.
+- Speed is constant or varying. Each theme has its own preference (`time` in `src/themes.js`), and the menu can set one for all.
 - Motion slows down, it never stops, except on Freeze. Changes of speed are rare and take about three seconds.
 - On Auto quality the resolution moves to hold 60 fps.
 - With the system's reduced motion setting on, everything runs slowly.

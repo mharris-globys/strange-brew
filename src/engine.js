@@ -746,8 +746,13 @@
       sim.step(dt);
       ease(dt);
       if (opts.onFrame) opts.onFrame(dt);
-      /* every theme in turn: the change waits for the next slow stretch */
-      if (touring && !sim.S.freeze && (tour += dt) > TOUR && sim.S.phase === 'hold') {
+      /* every theme in turn: with a varying speed the change waits for the next slow stretch */
+      if (
+        touring &&
+        !sim.S.freeze &&
+        (tour += dt) > TOUR &&
+        (sim.mode !== 'vary' || sim.S.phase === 'hold')
+      ) {
         const next = THEMES[(look.b + 1) % THEMES.length];
         api.theme(next.id);
         if (opts.onTheme) opts.onTheme(next);
