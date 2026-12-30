@@ -116,17 +116,17 @@ void main(){vec2 uv=gl_FragCoord.xy*uR,p=(uv*2.-1.)*uHalf;vec4 g=texture(uG,uv);
     String.raw`
 in vec2 vP;out vec4 o;
 uniform vec4 uL[56];uniform float uG;uniform vec4 uK[28];uniform ivec2 uKI[14];uniform vec4 uD[8];uniform vec4 uC[4];uniform vec4 uIn,uJn;uniform sampler2D uFlow,uPrev;uniform vec2 uHalf;uniform float uFl;uniform ivec4 uN;uniform vec4 uB;
-/* uG: how clean the oil is, 1 for fresh foam: smooth colour, no marbling. uL: x y r hue | texture offset, opacity, core | strain | ripple of the outline, three and four times round; uK: ends | radii at the ends and the middle; uB: tightness, first group, merge, billow */
+/* uG: how clean the oil is, 1 for fresh foam: smooth colour, no marbling. uL: x y r hue | texture offset, opacity, core | strain, where the spikes' lattice sits | ripple of the outline, three and four times round; uK: ends | radii at the ends and the middle; uB: tightness, first group, merge, billow */
 /* spikes of a magnetic fluid. uF: centre of a train of rings, radius of the front, strength; uFw: width, rows per unit */
 
 /* what the magnets do at a place in the scene: xy the way and how far a spike there leans, away from the poles; z how high it stands.
    Upright over a pole, longest half way out, gone beyond the reach. The blob a spike stands on has no say in it */
 vec3 magnet(vec2 c){vec3 o=vec3(0.);for(int i=0;i<2;i++){vec2 r=(c-uMg[i].xy)/uMg[i].z;float l=dot(r,r);o+=uMg[i].w*vec3(r/(sqrt(l+.12)*(1.+l)),1.-smoothstep(.40,1.,sqrt(l)));}return o;}
 /* leaning cones on a hexagonal lattice that goes with the fluid: xyz normal, w height; sd how far outside the nearest one */
-vec4 spikes(vec2 p,vec2 of,float d,vec2 g,float R,float lie,out float sd,out float am){
+vec4 spikes(vec2 p,vec2 of,float d,vec2 g,float R,out float sd,out float am){
  const float H=.088,B=.047;vec2 u=p+of-magnet(p).xy*.06,ax=vec2(u.x-u.y*.57735,u.y*1.154701)/H,b=floor(ax+.5);vec4 best=vec4(0.,0.,1.,-1.);sd=1.;am=0.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==j&&i!=0)continue;vec2 h=b+vec2(i,j),c=vec2(h.x+h.y*.5,h.y*.866025)*H-of,q=p-c;float dc=length(g*max(d+R,.02)-q)-R;vec3 mg=magnet(c);float s=clamp(max(field(c),mg.z),0.,1.)*lie*smoothstep(-.002,-.036,dc);if(s<.02)continue;
-  vec2 v=mg.xy*.17*s;v*=min(1.,.13/max(length(v),1e-4));float r=B*(.75+.25*s),A=dot(v,v)-r*r,Bq=r*r-dot(q,v),C=dot(q,q)-r*r;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){if(i==j&&i!=0)continue;vec2 h=b+vec2(i,j),c=vec2(h.x+h.y*.5,h.y*.866025)*H-of,q=p-c;float dc=length(g*max(d+R,.02)-q)-R;vec3 mg=magnet(c);float s=clamp(max(field(c),mg.z),0.,1.)*smoothstep(-.002,-.036,dc);if(s<.004)continue;
+  vec2 v=mg.xy*.17*s;v*=min(1.,.13/max(length(v),1e-4));float r=B*(.75*smoothstep(0.,.30,s)+.25*s),A=dot(v,v)-r*r,Bq=r*r-dot(q,v),C=dot(q,q)-r*r;
   float V=max(length(v),1e-4),kr=min(r/V,.995),t0=clamp((dot(q,v)/V-abs(q.x*v.y-q.y*v.x)/V*kr/sqrt(1.-kr*kr))/V,0.,1.);if(r>=V)t0=0.;float se=length(q-v*t0)-r*(1.-t0);sd=min(sd,se);
   float D=Bq*Bq-A*C;if(D<0.)continue;float t=abs(A)<1e-7?-C/(2.*Bq):(-Bq+sqrt(D))/A;if(t<0.||t>1.)continue;
   float z=t*s;if(z>best.w){vec2 m=(q-v*t)/max(r*(1.-t),1e-4);float cv=clamp(-se/(uS.x*1.4),0.,1.);best=vec4(mix(best.xy,m,cv),0.,mix(max(best.w,0.),z,cv));am=mix(am,s,cv);}}
@@ -136,32 +136,32 @@ void main(){
  vec2 p=vP;float k=uB.x,kc=k*.40;int n0=int(uB.y);
  /* colour is looked up where the flow says this oil came from; the outline never is */
  vec4 fd=uFl>0.?texture(uFlow,p/uHalf*.5+.5)*uFl:vec4(0.);fd.xy*=min(1.,min(uJn.w,60./k)/max(length(fd.xy),1e-5));vec2 pc=p+fd.xy;
- float nu=9.,V2=0.;vec4 A0=vec4(0),A1=vec4(0),C0=vec4(0),C1=vec4(0);vec2 U0=vec2(0),U1=vec2(0);
+ float nu=9.;vec4 A0=vec4(0),A1=vec4(0),C0=vec4(0),C1=vec4(0);vec2 U0=vec2(0),U1=vec2(0),W0=vec2(0),W1=vec2(0);
  for(int i=0;i<uN.x;i++){
-  vec4 a=uL[i*4],b=uL[i*4+1],M=uL[i*4+3];vec2 e=uL[i*4+2].xy,q=p-a.xy;
+  vec4 a=uL[i*4],b=uL[i*4+1],M=uL[i*4+3];vec2 e=uL[i*4+2].xy,la=uL[i*4+2].zw,q=p-a.xy;
   vec2 m=vec2(q.x*(1.-e.x)-q.y*e.y,q.y*(1.+e.x)-q.x*e.y);if(uW.y>0.)nu=min(nu,length(q-a.z*M.xy*1.6)/(a.z*.31));float l=length(m)+1e-5,d=l-a.z;vec2 z=m/max(l,a.z),z2=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y),z3=vec2(z2.x*z.x-z2.y*z.y,z2.x*z.y+z2.y*z.x),z4=vec2(z2.x*z2.x-z2.y*z2.y,2.*z2.x*z2.y);m/=l;
   float tw=3.*(M.y*z3.x-M.x*z3.y)+4.*(M.w*z4.x-M.z*z4.y),nm=inversesqrt(1.+tw*tw);d=(d-a.z*(dot(M.xy,z3)+dot(M.zw,z4)))*nm;m=(m-vec2(-m.y,m.x)*tw)*nm;
   vec2 g=vec2(m.x*(1.-e.x)-m.y*e.y,m.y*(1.+e.x)-m.x*e.y);
   float w=exp(-k*d),c=exp(-kc*(length(pc-a.xy)-a.z));
-  vec4 x=w*vec4(1.,g,a.z),y=c*vec4(1.,a.w,b.z,b.w);vec2 u=c*(pc+b.xy);V2+=c*dot(b.xy,b.xy);
-  if(n0>0&&i>=n0){A1+=x;C1+=y;U1+=u;}else{A0+=x;C0+=y;U0+=u;}
+  vec4 x=w*vec4(1.,g,a.z),y=c*vec4(1.,a.w,b.z,b.w);vec2 u=c*(pc+b.xy);la*=c;
+  if(n0>0&&i>=n0){A1+=x;C1+=y;U1+=u;W1+=la;}else{A0+=x;C0+=y;U0+=u;W0+=la;}
  }
  for(int i=0;i<uN.y;i++){
   vec4 a=uK[i*2],r=uK[i*2+1];ivec2 id=uKI[i];vec2 ba=a.zw-a.xy,q=p-a.xy;float t=clamp(dot(q,ba)/max(dot(ba,ba),1e-6),0.,1.);
   q-=ba*t;float l=length(q)+1e-5,h=r.w>.5?t*(2.-t):4.*t*(1.-t),R=mix(r.x,r.y,t)*(1.-h)+r.z*h,d=l-R;
   float w=exp(-k*d),tc=clamp(dot(pc-a.xy,ba)/max(dot(ba,ba),1e-6),0.,1.),c=exp(-kc*(length(pc-a.xy-ba*tc)-R));vec4 la=uL[id.x*4],lb=uL[id.y*4],ma=uL[id.x*4+1],mb=uL[id.y*4+1];float f=smoothstep(.1,.9,tc);
-  vec4 x=w*vec4(1.,q/l,max(R,.004)),y=c*vec4(1.,mix(la.w,lb.w,f),mix(ma.z,mb.z,f),mix(ma.w,mb.w,f));vec2 mo=mix(ma.xy,mb.xy,f),u=c*(pc+mo);V2+=c*dot(mo,mo);
-  if(n0>0&&id.x>=n0){A1+=x;C1+=y;U1+=u;}else{A0+=x;C0+=y;U0+=u;}
+  vec4 x=w*vec4(1.,q/l,max(R,.004)),y=c*vec4(1.,mix(la.w,lb.w,f),mix(ma.z,mb.z,f),mix(ma.w,mb.w,f));vec2 mo=mix(ma.xy,mb.xy,f),u=c*(pc+mo),lt=c*mix(uL[id.x*4+2].zw,uL[id.y*4+2].zw,f);
+  if(n0>0&&id.x>=n0){A1+=x;C1+=y;U1+=u;W1+=lt;}else{A0+=x;C0+=y;U0+=u;W0+=lt;}
  }
- float d=-log(max(A0.x,1e-30))/k,seam=0.;vec2 g=A0.yz/max(A0.x,1e-30);float R=A0.w/max(A0.x,1e-30);vec4 C=C0;vec2 U=U0;
+ float d=-log(max(A0.x,1e-30))/k,seam=0.;vec2 g=A0.yz/max(A0.x,1e-30);float R=A0.w/max(A0.x,1e-30);vec4 C=C0;vec2 U=U0,Lt=W0;
  if(n0>0){
   float d1=-log(max(A1.x,1e-30))/k,kk=mix(260.,k,uB.z),dm=min(d,d1),x0=exp(-kk*(d-dm)),x1=exp(-kk*(d1-dm)),s=x0+x1;
   seam=(1.-uB.z)*exp(-abs(d-d1)*150.);g=(g*x0+A1.yz/max(A1.x,1e-30)*x1)/s;R=(R*x0+A1.w/max(A1.x,1e-30)*x1)/s;
   float cs=max(C0.x+C1.x,1e-30),a0=mix(x0/s,C0.x/cs,uB.z),a1=1.-a0;
-  C=C0/max(C0.x,1e-30)*a0+C1/max(C1.x,1e-30)*a1;U=U0/max(C0.x,1e-30)*a0+U1/max(C1.x,1e-30)*a1;
+  C=C0/max(C0.x,1e-30)*a0+C1/max(C1.x,1e-30)*a1;U=U0/max(C0.x,1e-30)*a0+U1/max(C1.x,1e-30)*a1;Lt=W0/max(C0.x,1e-30)*a0+W1/max(C1.x,1e-30)*a1;
   d=dm-log(s)/kk;
  }
- vec2 uv=U/max(C.x,1e-30);C/=max(C.x,1e-30);
+ vec2 uv=U/max(C.x,1e-30),lat=Lt/max(C.x,1e-30);C/=max(C.x,1e-30);
  /* a neighbour pressing in, and a clean cut */
  for(int i=0;i<uN.z;i++){vec4 c=uD[i];vec2 q=p-c.xy;float l=length(q)+1e-5,e=c.z-l,h=clamp(.5+.5*(e-d)/c.w,0.,1.);float hg=clamp(.5+.5*(e-d)/(c.w+1.3*max(-d,0.)),0.,1.);d=mix(d,e,h)+c.w*h*(1.-h);g=mix(g,-q/l,hg*hg*(3.-2.*hg));}
  for(int i=0;i<uN.w;i++){vec4 c=uC[i*2],m=uC[i*2+1];vec2 x=p-c.zw,b=m.y*x+c.xy;float lb=length(b),ax=dot(x,c.xy),e=(m.y*dot(x,x)+2.*ax)/(lb+1.)-m.z*smoothstep(.80,1.5,-ax*m.y),h=clamp(.5+.5*(e-d)/m.x,0.,1.);float hg=clamp(.5+.5*(e-d)/(m.x+1.3*max(-d,0.)),0.,1.);d=mix(d,e,h)+m.x*h*(1.-h);g=mix(g,b/max(lb,1e-4),hg*hg*(3.-2.*hg));}
@@ -172,7 +172,7 @@ void main(){
  }
  float px=uS.x,al=clamp(.5-d/(px*1.35*clamp(length(g),.8,1.6)),0.,1.);
  /* nothing out here can be seen; everything that can goes the whole way, so that noise lookups on the edge stay clean */
- vec2 off=uv-pc;float shear=sqrt(max(V2/max(C0.x+C1.x,1e-30)-dot(off,off),0.));vec4 fsp=vec4(0.,0.,1.,-1.);float ssd=1.,sam=0.;if(uX.x>0.&&d<.12)fsp=spikes(p,off,d,g/max(length(g),.05),R,1.-smoothstep(.012,.05,shear),ssd,sam);
+ vec4 fsp=vec4(0.,0.,1.,-1.);float ssd=1.,sam=0.;if(uX.x>0.&&d<.12)fsp=spikes(p,lat,d,g/max(length(g),.05),R,ssd,sam);
  if(d>.05+.05*uX.y&&ssd>.01)discard;
  float s=C.y+fd.z,op=C.z+fd.w,core=C.w;
  vec3 aura=show(ramp(s))*exp(-max(d,0.)*48.)*(.05+.13*op)*(1.-smoothstep(.02,.05,d));

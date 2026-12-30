@@ -459,7 +459,8 @@
       note: 'Black fluid that rises in spikes wherever a hidden magnet passes',
       firm: true,
       ferro: true,
-      sticky: true,
+      /* blobs that touch become one, up to this size */
+      sticky: 2.2,
       ramp: even([
         [0.05, 0.45, 1],
         [0.35, 0.12, 1],
@@ -504,6 +505,7 @@
       name: 'Oil Slick',
       note: 'One thin film that stretches, tears into holes and heals',
       slick: true,
+      sticky: 1.4,
       ramp: even([
         [1, 0.2, 0.5],
         [1, 0.6, 0.1],

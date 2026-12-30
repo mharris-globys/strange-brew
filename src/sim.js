@@ -280,10 +280,26 @@
       const r0 = l.r,
         a = into.rt;
       into.rt = Math.hypot(into.rt, l.rt);
+      /* whatever hung on the one that goes hangs on the other from now on. Its own link shrinks with it, which is not a neck breaking */
+      const moved = [];
+      for (const k of b.K) {
+        if (k.a !== l && k.b !== l) continue;
+        const o = k.a === l ? k.b : k.a;
+        if (o === into) k.keep = 1e9;
+        else {
+          if (k.a === l) k.a = into;
+          else k.b = into;
+          k.rest = dist(o, into);
+          k.keep = S.t + secs + 0.5;
+          moved.push([k, k.rest]);
+        }
+      }
       task((t) => {
         if (!alive(b) || !b.L.includes(l) || !b.L.includes(into)) return true;
         const u = clamp(t / secs, 0, 1);
         l.rt = l.r = r0 * (1 - sm(0.1, 1, u));
+        for (const [k, d] of moved)
+          if (b.K.includes(k)) k.rest = mix(d, Math.min(d, (k.a.r + k.b.r) * 0.9), sm(0, 1, u));
         l.x = mix(l.x, into.x, 0.03 + 0.12 * u);
         l.y = mix(l.y, into.y, 0.03 + 0.12 * u);
         if (u < 1) return false;
@@ -332,7 +348,7 @@
         rest: b.rest,
         clean: b.clean,
         foam: b.foam,
-        apart: th.sticky ? Math.max(b.apart || 0, S.t + 3.5) : b.apart,
+        apart: th.sticky ? Math.max(b.apart || 0, S.t + 2.5) : b.apart,
       };
       const pa = body(La, Ka, o),
         pb = body(Lb, Kb, { ...o });
@@ -588,6 +604,8 @@
       });
       return b;
     };
+    /* two that may become one: not more than the picture or the shader can take */
+    const fits = (a, b) => a.L.length + b.L.length <= 11 && area(a) + area(b) < th.sticky;
     const crowd = () =>
       S.bodies.filter((b) => !b.thin && !b.dying).length - (th.big[0] + th.big[1]) / 2;
     /* oil driven in from outside: starts beyond the edge and is carried in to a given depth */
@@ -715,7 +733,8 @@
           l.s += turn;
           l.st += turn;
         }
-      const q0 = rate || 1;
+      const q0 = rate || 1,
+        d0 = th.sticky ? dist(a, b) : a.r + b.r;
       if (rate)
         for (const l of [a, b]) {
           l.va += U(-1.4, 1.4);
@@ -725,9 +744,14 @@
       task((t) => {
         if (!alive(C)) return true;
         t *= q0;
-        C.m = sm(0.35, 1.0, t);
-        k.w = 0.05 + 0.95 * sm(0.3, 0.9, t);
-        k.rest = mix(a.r + b.r, (a.r + b.r) * (round ? 0.45 : 0.86), sm(0.3, 1.3, t));
+        if (th.sticky) {
+          /* the neck grows from the moment they touch, and evenly: its width goes with one over the sharpness */
+          const s = sm(0, 0.8, t);
+          C.m = C.k < 250 ? (260 - 1 / (1 / 260 + (1 / C.k - 1 / 260) * s)) / (260 - C.k) : s;
+        } else C.m = sm(0.35, 1.0, t);
+        const t1 = th.sticky ? t + 0.3 : t;
+        k.w = 0.05 + 0.95 * sm(0.3, 0.9, t1);
+        k.rest = mix(d0, (a.r + b.r) * (round ? 0.45 : 0.86), sm(0.3, 1.3, t1));
         if (t < 1.3) return false;
         C.n0 = 0;
         C.m = 1;
@@ -1098,7 +1122,7 @@
           q.rt = size;
           q.ex = e * Math.cos(2 * a);
           q.ey = e * Math.sin(2 * a);
-          body([q], [], { off: bo, age: 1, apart: S.t + 2 });
+          body([q], [], { off: bo, age: 1, apart: th.sticky ? 0 : S.t + 2 });
           return false;
         });
         return true;
@@ -2393,7 +2417,7 @@
           a += U(-0.9, 0.9);
         }
       }
-      return body(L, K, { off: bo, z: R() < 0.12 && !th.petri && !th.lamp ? 0 : 1 });
+      return body(L, K, { off: bo, z: R() < 0.12 && !th.petri && !th.lamp && !th.sticky ? 0 : 1 });
     };
     const room = (x, y) => {
       let g = 9;
@@ -2546,6 +2570,9 @@
       if (th.slick) {
         if (n < th.big[0]) E.tear();
         else if (n > th.big[1]) E.heal();
+        /* holes that run together must not open the whole film */
+        const f = Math.sqrt((th.cover * 1.25) / Math.max(a, 0.05));
+        if (f < 1) for (const b of S.bodies) for (const l of b.L) l.rt *= Math.max(0.9, f);
         if (S.dots.length < th.dots) sprinkle(3);
         return;
       }
@@ -2557,8 +2584,8 @@
         for (let i = clamp(th.big[0] - n, 1, 3); i > 0; i--) enter();
       const f = clamp(Math.sqrt((th.cover * 1.15) / Math.max(a, 0.05)), 0.88, 1.1);
       for (const b of S.bodies)
-        if (!b.thin && !b.busy)
-          for (const l of b.L) l.rt = clamp(l.rt * f, 0.03, th.size[1] * (th.sticky ? 1.4 : 1.25));
+        if (!b.thin && (!b.busy || th.sticky))
+          for (const l of b.L) l.rt = clamp(l.rt * f, 0.03, th.size[1] * 1.25);
       if (n > th.big[1] + 2) {
         const l = free((b) => b.L.length === 1).sort((x, y) => area(x) - area(y));
         for (const b of l.slice(0, 2)) b.L[0].rt = 0.03;
@@ -2760,14 +2787,20 @@
       }
       /* magnetic fluid runs together: whatever touches becomes one, small ones swallowed, large ones joined side by side */
       if (th.sticky && (S.mt = (S.mt || 0) - dt) < 0) {
-        S.mt = 0.12;
-        const l = free((b) => !(b.apart > S.t));
+        S.mt = 0.08;
+        const l = S.bodies.filter(
+          (b) =>
+            (!b.busy || b.push) && !b.dying && !b.thin && b.age > 0.15 && !(b.apart > S.t - 0.6),
+        );
         meet: for (let i = 0; i < l.length; i++)
           for (let j = i + 1; j < l.length; j++) {
-            if (l[i].L.length + l[j].L.length > 9 || area(l[i]) + area(l[j]) > 1.9) continue;
+            if (!fits(l[i], l[j])) continue;
+            /* the softer outline of the two is taken on first, so that joining does not move it */
+            const kt = Math.min(tight(l[i]), tight(l[j])) * 1.08;
+            if ((l[i].K.length && l[i].k > kt) || (l[j].K.length && l[j].k > kt)) continue;
             for (const p of l[i].L)
               for (const q of l[j].L)
-                if (!p.pin && !q.pin && dist(p, q) < p.r + q.r + 0.012) {
+                if (!p.pin && !q.pin && dist(p, q) < p.r + q.r + (th.slick ? 0.058 : 0.012)) {
                   const lobes = l[i].L.length + l[j].L.length;
                   fuse(
                     l[i],
@@ -2775,7 +2808,8 @@
                     p,
                     q,
                     Math.min(p.r, q.r) < Math.max(p.r, q.r) * 0.7 || lobes > 3,
-                  );
+                    1.3,
+                  ).hard = Math.max(l[i].hard, l[j].hard);
                   break meet;
                 }
           }
@@ -2787,6 +2821,7 @@
           b.home = null;
         }
         b.dents.length = 0;
+        b.soft = 0;
         if (b.clean) b.clean *= Math.exp(-dt / 9);
         b.c = centre(b);
         b.age += dt;
@@ -2952,8 +2987,11 @@
           const a = B[i],
             b = B[j];
           if (a.mate === b || a.thin || b.thin || a.dying || b.dying) continue;
-          const drawn = th.sticky && !(a.apart > t) && !(b.apart > t) && area(a) + area(b) < 1.9;
-          if (drawn)
+          const drawn = th.sticky && !(a.apart > t) && !(b.apart > t) && fits(a, b),
+            /* what is about to join is not dented first: the dent would vanish in one frame */
+            bite = drawn ? 1 - sm(0, 0.6, t - Math.max(a.apart || -9, b.apart || -9)) : 1;
+          if (drawn) {
+            const k = Math.min(tight(a), tight(b));
             for (const p of a.L)
               for (const q of b.L) {
                 const dx = q.x - p.x,
@@ -2967,7 +3005,12 @@
                 p.fy += (dy / d) * v * w;
                 q.fx -= (dx / d) * v * (1 - w);
                 q.fy -= (dy / d) * v * (1 - w);
+                if (gap < 0.2) {
+                  a.soft = Math.min(a.soft || k, k);
+                  b.soft = Math.min(b.soft || k, k);
+                }
               }
+          }
           const held = a.into === b || b.into === a,
             sib = a.grp && a.grp === b.grp;
           if (sib || (a.z !== b.z && !held)) continue;
@@ -2994,12 +3037,15 @@
                 f = soft === a ? p : q;
               if (soft.dents.length < MAXD || d < m) {
                 /* one that has landed well inside another lies over it instead of biting a hole */ const lie =
-                  held ? 1 : sm(f.r * 0.8, f.r + h.r * 0.65, d);
+                  (held ? 1 : sm(f.r * 0.8, f.r + h.r * 0.65, d)) * bite;
                 if (lie > 0.02)
                   soft.dents.push({ x: h.x, y: h.y, r: (h.r + 0.009) * lie, o: m - d });
               }
               if (d < m && !held) {
-                const v = Math.min((m - d) * (drawn ? 0.4 : a.foam || b.foam ? 7 : 4.5), 1.1),
+                const v = Math.min(
+                    (m - d) * (drawn && !a.busy && !b.busy ? 0.4 : a.foam || b.foam ? 7 : 4.5),
+                    1.1,
+                  ),
                   w = (q.r * q.r) / (p.r * p.r + q.r * q.r);
                 if (!p.to && !p.pin) {
                   p.fx -= (dx / d) * v * w * 1.6;
@@ -3099,7 +3145,8 @@
             x.f -= dt * (1.15 + 1.4 * (1 - x.f));
           }
         b.T = b.T.filter((x) => x.f > 0 && b.L.includes(x.l));
-        b.k += ((b.hold ? b.kt : tight(b)) - b.k) * (1 - Math.exp(-dt * 3.5));
+        b.k +=
+          ((b.hold ? b.kt : b.soft || tight(b)) - b.k) * (1 - Math.exp(-dt * (b.soft ? 8 : 3.5)));
       }
       if (snapped)
         for (const [b, k] of snapped)
@@ -3227,6 +3274,83 @@
       S.left = Math.max(S.left, secs);
     };
     const mode = () => (S.speed === 'vary' || Object.hasOwn(STEADY, S.speed) ? S.speed : th.time);
+    /* the spikes stand on a lattice, and every lobe carries its own piece of it along. Lobes that are joined have to agree: when two
+       meet, one shifts by whole rows, which nobody can see, and what is left of the difference is eased away. So blobs join and part
+       without a spike coming or going */
+    const PITCH = 0.088,
+      ROW = PITCH * 0.8660254;
+    const rows = (x, y) => {
+      let best = [0, 0],
+        m = 9;
+      const j0 = Math.round(y / ROW);
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        const i = Math.round((x - (j * PITCH) / 2) / PITCH),
+          vx = (i + j / 2) * PITCH,
+          vy = j * ROW,
+          d = Math.hypot(x - vx, y - vy);
+        if (d < m) {
+          m = d;
+          best = [vx, vy];
+        }
+      }
+      return best;
+    };
+    const knit = (dt) => {
+      const e = 1 - Math.exp(-dt * 6);
+      for (const b of S.bodies) {
+        const fresh = new Set();
+        for (const l of b.L) {
+          if (l.gx == null) fresh.add(l);
+          else {
+            l.gx += l.x - l.ux;
+            l.gy += l.y - l.uy;
+          }
+          l.ux = l.x;
+          l.uy = l.y;
+        }
+        while (fresh.size) {
+          let any = false;
+          for (const k of b.K)
+            if (fresh.has(k.a) !== fresh.has(k.b)) {
+              const [to, from] = fresh.has(k.a) ? [k.a, k.b] : [k.b, k.a];
+              to.gx = from.gx;
+              to.gy = from.gy;
+              fresh.delete(to);
+              any = true;
+            }
+          if (any) continue;
+          const [l] = fresh;
+          l.gx = l.x;
+          l.gy = l.y;
+          fresh.delete(l);
+        }
+        for (const k of b.K) {
+          if (!k.knit) {
+            k.knit = true;
+            const far = comp(b, k.b, k);
+            if (!far.has(k.a)) {
+              const [vx, vy] = rows(k.b.gx - k.a.gx, k.b.gy - k.a.gy);
+              for (const l of far) {
+                l.gx -= vx;
+                l.gy -= vy;
+              }
+            }
+          }
+          const w = k.b.r ** 2 / (k.a.r ** 2 + k.b.r ** 2 + 1e-9),
+            /* no faster than the fluid itself moves */
+            f = Math.min(
+              e,
+              (dt * 0.9) / Math.max(Math.hypot(k.b.gx - k.a.gx, k.b.gy - k.a.gy), 1e-6),
+            ),
+            x = (k.b.gx - k.a.gx) * f,
+            y = (k.b.gy - k.a.gy) * f;
+          k.a.gx += x * w;
+          k.a.gy += y * w;
+          k.b.gx -= x * (1 - w);
+          k.b.gy -= y * (1 - w);
+        }
+      }
+    };
     function step(dt) {
       const own = mode(),
         top = own === 'vary' ? (S.phase === 'hold' ? S.slow : 1) : STEADY[own],
@@ -3280,6 +3404,7 @@
       }
       let n = Math.max(1, Math.ceil(od / 0.02));
       if (od > 0) for (let i = 0; i < n; i++) physics(od / n);
+      if (th.ferro) knit(od);
     }
     const api = {
       S,
@@ -3341,6 +3466,7 @@
         S.left = 1.2;
         S.slow = th.slow;
         S.wv.length = 0;
+        S.mt = 0;
         S.tempo = S.aim = mode() === 'vary' ? th.slow : STEADY[mode()];
         S.rate = th.speed;
         S.kick = 0;
@@ -3451,5 +3577,20 @@
     };
     return api;
   }
-  window.BrewSim = { create };
+  /* every theme once in a random order, then again in another; never the one that is showing */
+  const shuffled = (n, rand = Math.random) => {
+    let left = [];
+    return (now) => {
+      left = left.filter((i) => i !== now);
+      if (!left.length) {
+        for (let i = 0; i < n; i++) if (i !== now) left.push(i);
+        for (let i = left.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          [left[i], left[j]] = [left[j], left[i]];
+        }
+      }
+      return left.pop();
+    };
+  };
+  window.BrewSim = { create, shuffled };
 })();

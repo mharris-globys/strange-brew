@@ -140,6 +140,69 @@ test('ferrofluid runs together, without filling the picture', () => {
   assert.ok(finite(sim));
 });
 
+test('joined ferrofluid agrees on where its spikes stand', () => {
+  const sim = scene(BREW_THEMES.find((t) => t.id === 'ferro'));
+  let worst = 0;
+  let links = 0;
+  let before = new Map();
+  let slip = 0;
+  for (let i = 0; i < 90 * 60; i++) {
+    sim.step(STEP);
+    const now = new Map();
+    for (const b of sim.S.bodies) {
+      for (const k of b.K) {
+        links++;
+        worst = Math.max(worst, Math.hypot(k.b.gx - k.a.gx, k.b.gy - k.a.gy));
+      }
+      for (const l of b.L) {
+        const at = [l.gx - l.x, l.gy - l.y];
+        const was = before.get(l);
+        // Whole rows of the lattice may be skipped: nobody can see that.
+        if (was) {
+          const y = Math.round((at[1] - was[1]) / 0.0762102);
+          const x = Math.round((at[0] - was[0]) / 0.088 - y / 2);
+          slip = Math.max(
+            slip,
+            Math.hypot(at[0] - was[0] - (x + y / 2) * 0.088, at[1] - was[1] - y * 0.0762102),
+          );
+        }
+        now.set(l, at);
+      }
+    }
+    before = now;
+  }
+  assert.ok(links > 1000);
+  assert.ok(worst < 0.35, 'joined lobes disagree by ' + worst);
+  assert.ok(slip < 0.01, 'the spikes jumped by ' + slip);
+});
+
+test('holes in the oil slick run together, and the film stays', () => {
+  const sim = scene(BREW_THEMES.find((t) => t.id === 'slick'));
+  const [hx, hy] = sim.half;
+  const joined = new Set();
+  let most = 0;
+  let touching = 0;
+  let n = 0;
+  for (let i = 0; i < 180 * 60; i++) {
+    sim.step(STEP);
+    if (i % 30) continue;
+    n++;
+    let open = 0;
+    const B = sim.S.bodies.filter((b) => !b.dying && !b.thin);
+    for (const b of B) {
+      if (b.n0 > 0) joined.add(b);
+      open += b.L.reduce((a, l) => a + Math.PI * l.r * l.r, 0);
+    }
+    most = Math.max(most, open / (4 * hx * hy));
+    const over = (a, b) =>
+      a.L.some((p) => b.L.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < (p.r + q.r) * 0.95));
+    if (B.some((a, k) => B.slice(k + 1).some((b) => over(a, b)))) touching++;
+  }
+  assert.ok(joined.size >= 6, 'only ' + joined.size + ' joins');
+  assert.ok(most < 0.5, 'the film was ' + Math.round(most * 100) + '% open');
+  assert.ok(touching / n < 0.15, 'holes lay over each other ' + touching + ' of ' + n + ' times');
+});
+
 test('the magnets under the ferrofluid belong to the scene, not to a blob', () => {
   const sim = scene(BREW_THEMES.find((t) => t.id === 'ferro'));
   const [hx, hy] = sim.half;
@@ -191,6 +254,26 @@ test('a theme change in mid-scene survives, both ways', () => {
     for (let i = 0; i < 60 * 8; i++) sim.step(STEP);
     assert.ok(finite(sim) && sim.S.bodies.length > 0, 'broke on the way to ' + theme.id);
   }
+});
+
+test('themes rotate in random order, each once a round and none twice running', () => {
+  const orders = new Set();
+  for (let k = 0; k < 20; k++) {
+    const next = BrewSim.shuffled(12);
+    let now = k % 12;
+    const seen = [now];
+    for (let i = 0; i < 60; i++) {
+      const was = now;
+      now = next(now);
+      assert.notEqual(now, was);
+      seen.push(now);
+    }
+    assert.equal(new Set(seen.slice(0, 12)).size, 12);
+    for (let i = 1; i + 11 <= seen.length; i += 11)
+      assert.equal(new Set(seen.slice(i, i + 11)).size, 11);
+    orders.add(seen.join());
+  }
+  assert.ok(orders.size > 15);
 });
 
 test('the exported engine has its entry points', () => {

@@ -361,6 +361,8 @@
         uL[o + 7] = l.core;
         uL[o + 8] = l.ex;
         uL[o + 9] = l.ey;
+        uL[o + 10] = -(l.gx || 0);
+        uL[o + 11] = -(l.gy || 0);
         uL[o + 12] = l.ax;
         uL[o + 13] = l.ay;
         uL[o + 14] = l.bx;
@@ -746,14 +748,14 @@
       sim.step(dt);
       ease(dt);
       if (opts.onFrame) opts.onFrame(dt);
-      /* every theme in turn: with a varying speed the change waits for the next slow stretch */
+      /* every theme, in random order: with a varying speed the change waits for the next slow stretch */
       if (
         touring &&
         !sim.S.freeze &&
         (tour += dt) > TOUR &&
         (sim.mode !== 'vary' || sim.S.phase === 'hold')
       ) {
-        const next = THEMES[(look.b + 1) % THEMES.length];
+        const next = THEMES[turn(look.b)];
         api.theme(next.id);
         if (opts.onTheme) opts.onTheme(next);
       }
@@ -828,6 +830,7 @@
     document.addEventListener('visibilitychange', shown);
     canvas.addEventListener('webglcontextlost', lost);
     const TOUR = 60;
+    const turn = BrewSim.shuffled(THEMES.length);
     let touring = false,
       tour = 0;
     const api = {
