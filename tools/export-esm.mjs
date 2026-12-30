@@ -26,6 +26,9 @@ export function toModule(name, source, owners) {
     .slice(open.index + open[0].length, -'})();\n'.length)
     .replace(/^ {2}window\.([A-Za-z_]+) = /gm, '  export const $1 = ');
   const code = body.replace(/\/\*[\s\S]*?\*\//g, '');
+  /* read as window.X it would be undefined in a module: refer to it by its bare name */
+  for (const global of Object.keys(owners))
+    if (code.includes('window.' + global)) throw new Error(name + ': reads window.' + global);
   const imports = Object.entries(owners)
     .filter(([global, owner]) => owner !== name && new RegExp('\\b' + global + '\\b').test(code))
     .map(([global, owner]) => `import { ${global} } from './${owner}.mjs';\n`);

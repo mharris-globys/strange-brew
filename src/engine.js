@@ -13,8 +13,8 @@
       powerPreference: 'high-performance',
     });
     if (!gl) return null;
-    const X = window.BREW_SHADERS,
-      THEMES = window.BREW_THEMES,
+    const X = BREW_SHADERS,
+      THEMES = BREW_THEMES,
       float =
         gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'),
