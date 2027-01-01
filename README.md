@@ -31,6 +31,8 @@ Each works on a dark and a light ground. Everything is generated from a seed; no
 
 Choices are kept in this browser.
 
+**Contains flashing light.** "Reduce flashing" in the controls keeps the picture to about 3 flashes a second: where a patch gets near that, the scene slows down for a moment. It is off to begin with. With reduced motion on it is always on.
+
 ## Files
 
 | File | Contents |
@@ -43,11 +45,12 @@ Choices are kept in this browser.
 
 Rules to keep when changing it:
 
-- No patch of screen may flash faster than 3 times a second. The engine watches its own picture and holds back when it gets near.
+- With Reduce flashing on, no patch of screen should flash faster than 3 times a second. The engine watches its own picture and slows the clock when it gets near. Off, nothing is held back: make the full effect first, then see that it passes with the switch on.
+- A theme whose clock is slowed only for that limit has its full rate as `full` in `src/themes.js`.
 - Speed is constant or varying. Each theme has its own preference (`time` in `src/themes.js`), and the menu can set one for all.
 - Motion slows down, it never stops, except on Freeze. Changes of speed are rare and take about three seconds.
 - On Auto quality the resolution moves to hold 60 fps.
-- With the system's reduced motion setting on, everything runs slowly.
+- With the system's reduced motion setting on, everything runs slowly, and Reduce flashing is on and locked.
 
 ## Checks
 
@@ -63,6 +66,14 @@ node tools/export-esm.mjs <directory>
 ```
 
 This writes the four engine files as ES modules, formatted by the receiving project's prettier, and `source.json` with the commit they came from and a hash of each. Commit changes to `src/` first. Change the engine here and export again; do not edit the exported copies.
+
+Reduce flashing is off unless the page asks for it, at the start or at any time later:
+
+```js
+const brew = BrewEngine.create(canvas, { calm: true });
+brew.cfg.calm = false; // the full effect
+brew.sim.S.calm = true; // reduced motion, which has Reduce flashing too
+```
 
 ## License
 

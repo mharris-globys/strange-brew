@@ -4,6 +4,8 @@
   const TIERS = [0.45, 0.55, 0.65, 0.75, 0.87, 1, 1.2, 1.4],
     SHARP = 5760000,
     BASE = 2073600;
+  /* the switch "Reduce flashing" where nobody has set it: off, the full effect. create(canvas, { calm: true }) starts with it on */
+  const CALM = false;
   function create(canvas, opts) {
     const gl = canvas.getContext('webgl2', {
       alpha: false,
@@ -124,6 +126,20 @@
       onMove: opts.onMove,
       manual: opts.manual,
     });
+    /* Reduce flashing. On, the flash guard below holds the scene back when a patch of it comes near the limit. Off, nothing is held
+       back. A page may set cfg.calm at the start or at any time. Reduced motion (sim.S.calm) always wants it too: ask calmed() */
+    let held = opts.calm === undefined ? CALM : !!opts.calm;
+    const cfg = {
+        get calm() {
+          return held;
+        },
+        set calm(v) {
+          held = !!v;
+          sim.S.full = !held;
+        },
+      },
+      calmed = () => held || sim.S.calm;
+    cfg.calm = held;
     const look = {
         day: 0,
         dayTo: 0,
@@ -605,9 +621,10 @@
       dots(true, px);
     }
 
-    /* ---- the flash guard: no patch of the picture may flash more than three times in a second. A 64 x 36 copy of each frame is
+    /* ---- the flash guard, for Reduce flashing: no patch may flash more than three times in a second. A 64 x 36 copy of each frame is
        read back a frame or two late and split into 16 x 9 patches; when one has turned from lighter to darker and back too often,
-       the clock is slowed until it has calmed down. It reads as one more moment of slow motion ---- */
+       the clock is slowed until it has calmed down. It reads as one more moment of slow motion. It watches with the switch off as
+       well, so that it knows the last second when the switch is turned on ---- */
     const GW = 64,
       GH = 36,
       GN = 144,
@@ -671,6 +688,10 @@
         }
         while (l.length && l[0] <= t - 1) l.shift();
         if (l.length > gd.worst) gd.worst = l.length;
+      }
+      if (!calmed()) {
+        sim.S.brakeTo = 1;
+        return;
       }
       /* near the limit nothing new is started; closer still, the clock gives way until it has passed */
       if (gd.worst >= 4) sim.S.wait = 0.8;
@@ -836,6 +857,8 @@
     const api = {
       gl,
       sim,
+      cfg,
+      calmed,
       perf,
       q,
       gpu,

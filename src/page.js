@@ -73,9 +73,19 @@
       l = Object.keys({ ...T[at].flow, ...T[at].w });
     E.sim.play(v === 'mix' ? l[Math.floor(Math.random() * l.length)] : v);
   };
-  const calm = (v) => {
+  /* Reduce flashing: the engine holds the scene back where it would flash too much. Reduced motion always has it, so the button is
+     then pressed and locked, and afterwards it is as it was */
+  let less = E.cfg.calm;
+  const flashing = () => {
+    E.cfg.calm = less;
+    press('rf', E.calmed());
+    $('rf').disabled = S.calm;
+    if (E.calmed()) $('note').hidden = true;
+  };
+  const motion = (v) => {
     S.calm = v;
     press('tm', v);
+    flashing();
   };
   /* the ground follows the viewer's own light or dark setting unless one is picked */
   const night = matchMedia('(prefers-color-scheme:dark)'),
@@ -118,7 +128,12 @@
   $('nw').onclick = () => {
     E.sim.reset(T[at]);
   };
-  $('tm').onclick = () => calm(!S.calm);
+  $('rf').onclick = () => {
+    less = !less;
+    flashing();
+    keep();
+  };
+  $('tm').onclick = () => motion(!S.calm);
   const timings = () => {
     const h = !$('hud').hidden;
     $('hud').hidden = h;
@@ -255,27 +270,32 @@
   try {
     kept = JSON.parse(localStorage.getItem(KEY)) || {};
   } catch {}
+  const keep = () => {
+    try {
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({ ...Object.fromEntries(ids.map((i) => [i, $(i).value])), rf: less }),
+      );
+    } catch {}
+  };
   for (const k of ids) {
     if ([...$(k).options].some((o) => o.value === kept[k])) $(k).value = kept[k];
-    $(k).addEventListener('change', () => {
-      try {
-        localStorage.setItem(
-          KEY,
-          JSON.stringify(Object.fromEntries(ids.map((i) => [i, $(i).value]))),
-        );
-      } catch {}
-    });
+    $(k).addEventListener('change', keep);
   }
+  if (typeof kept.rf === 'boolean') less = kept.rf;
   const first = $('theme').value;
   if (first !== 'wander') at = T.findIndex((t) => t.id === first);
   else at = Math.floor(Math.random() * T.length);
   S.speed = $('speed').value;
   ground(true);
   E.setQuality($('qual').value);
-  calm(matchMedia('(prefers-reduced-motion:reduce)').matches);
+  motion(matchMedia('(prefers-reduced-motion:reduce)').matches);
   E.reset(T[at].id);
   E.tour(first === 'wander');
   say(T[at]);
+  /* it says so for as long as the first name stands there */
+  $('note').hidden = E.calmed();
+  setTimeout(() => $('note').classList.add('off'), 6000);
   E.start();
   auto = setTimeout(() => panel(false), 9000);
 })();

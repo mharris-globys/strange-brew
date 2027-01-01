@@ -41,7 +41,10 @@
       tasks: [],
       plan: [],
       freeze: false,
+      /* reduced motion */
       calm: false,
+      /* nothing is held back for the sake of Reduce flashing. The engine sets it, see cfg in engine.js */
+      full: false,
       /* 'theme': as the theme likes it. Or for all: 'slow', 'normal', 'fast', constant, and 'vary', fast and slow by turns */
       speed: 'theme',
       /* the theme's own rate, eased when the theme changes */
@@ -2652,7 +2655,7 @@
       }
     };
     const plan = () => {
-      const T = U(th.burst[0], th.burst[1]) * clamp(th.speed * 1.05, 0.5, 0.95),
+      const T = U(th.burst[0], th.burst[1]) * clamp(pace() * 1.05, 0.5, 0.95),
         n = 2 + Math.floor(R() * 2.4),
         l = [];
       let heavy = false;
@@ -3273,6 +3276,8 @@
       S.phase = 'burst';
       S.left = Math.max(S.left, secs);
     };
+    /* the theme's rate: some are held back a little under Reduce flashing, see full in themes.js */
+    const pace = () => (S.full && !S.calm && th.full) || th.speed;
     const mode = () => (S.speed === 'vary' || Object.hasOwn(STEADY, S.speed) ? S.speed : th.time);
     /* the spikes stand on a lattice, and every lobe carries its own piece of it along. Lobes that are joined have to agree: when two
        meet, one shifts by whole rows, which nobody can see, and what is left of the difference is eased away. So blobs join and part
@@ -3355,7 +3360,7 @@
       const own = mode(),
         top = own === 'vary' ? (S.phase === 'hold' ? S.slow : 1) : STEADY[own],
         goal = S.freeze ? 0 : Math.min(top, S.calm ? 0.35 : top);
-      S.rate += (th.speed - S.rate) * (1 - Math.exp(-dt * 1.1));
+      S.rate += (pace() - S.rate) * (1 - Math.exp(-dt * 1.1));
       /* two easings in a row, so speed neither starts nor stops changing abruptly: about three seconds from one to the other */ const rate =
         1 - Math.exp(-dt * (S.freeze ? 4.5 : S.kick > 0 ? 5 : goal > S.aim ? 1.35 : 1.05));
       S.kick -= dt;
@@ -3468,7 +3473,7 @@
         S.wv.length = 0;
         S.mt = 0;
         S.tempo = S.aim = mode() === 'vary' ? th.slow : STEADY[mode()];
-        S.rate = th.speed;
+        S.rate = pace();
         S.kick = 0;
         S.brake = S.brakeTo = 1;
         S.len = S.age = 0;

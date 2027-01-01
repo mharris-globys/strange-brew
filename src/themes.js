@@ -15,7 +15,8 @@
     P = [1, 0.1, 0.22],
     I = [0.09, 0.01, 0.8];
   const even = (l) => l.map((c, i) => [i / l.length, c]);
-  /* hues: places on the ramp and how often a new body starts there. Weights: how often each behaviour comes up. */
+  /* hues: places on the ramp and how often a new body starts there. Weights: how often each behaviour comes up.
+     speed: the rate of its clock. full: that rate with Reduce flashing off, where speed is held back only for the flashes. */
   const THEMES = [
     {
       id: 'bubbles',
@@ -145,6 +146,7 @@
       burst: [4, 5.5],
       time: 'slow',
       speed: 0.65,
+      full: 0.75,
       slow: 0.15,
       flow: { tide: 3, flood: 1, plow: 2 },
       heavy: 0.2,
