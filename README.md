@@ -31,7 +31,7 @@ Each works on a dark and a light ground. Everything is generated from a seed; no
 
 Choices are kept in this browser.
 
-**Contains flashing light.** "Reduce flashing" in the controls keeps the picture to about 3 flashes a second: where a patch gets near that, the scene slows down for a moment. It is off to begin with. With reduced motion on it is always on.
+**Contains flashing light.** "Reduce flashing" in the controls keeps the picture to about 3 flashes a second: where a patch gets near that, the scene slows down for a moment. It is off to begin with. With reduced motion on it is always on. With it off, no theme went over 3 flashes a second at its own speed when measured, but some do at speeds picked by hand: Flowing Neon Liquids at Varying and Fast, Vibrant Lava Flow at Fast.
 
 ## Files
 
@@ -46,7 +46,7 @@ Choices are kept in this browser.
 Rules to keep when changing it:
 
 - With Reduce flashing on, no patch of screen should flash faster than 3 times a second. The engine watches its own picture and slows the clock when it gets near. Off, nothing is held back: make the full effect first, then see that it passes with the switch on.
-- A theme whose clock is slowed only for that limit has its full rate as `full` in `src/themes.js`.
+- The guard brakes the livelier themes much of the time. So that they are no faster without it, they have a rate of their own for that, `free` in `src/themes.js`: the mean pace the guard leaves. It counts only at the theme's own speed. Slow, Normal, Fast and Varying are never adjusted.
 - Speed is constant or varying. Each theme has its own preference (`time` in `src/themes.js`), and the menu can set one for all.
 - Motion slows down, it never stops, except on Freeze. Changes of speed are rare and take about three seconds.
 - On Auto quality the resolution moves to hold 60 fps.

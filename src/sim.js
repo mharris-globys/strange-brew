@@ -2655,7 +2655,7 @@
       }
     };
     const plan = () => {
-      const T = U(th.burst[0], th.burst[1]) * clamp(pace() * 1.05, 0.5, 0.95),
+      const T = U(th.burst[0], th.burst[1]) * clamp(th.speed * 1.05, 0.5, 0.95),
         n = 2 + Math.floor(R() * 2.4),
         l = [];
       let heavy = false;
@@ -3276,8 +3276,8 @@
       S.phase = 'burst';
       S.left = Math.max(S.left, secs);
     };
-    /* the theme's rate: some are held back a little under Reduce flashing, see full in themes.js */
-    const pace = () => (S.full && !S.calm && th.full) || th.speed;
+    /* the theme's rate. Nothing brakes it with Reduce flashing off, so at its own speed a theme may have another one: free in themes.js */
+    const pace = () => (S.full && !S.calm && S.speed === 'theme' && th.free) || th.speed;
     const mode = () => (S.speed === 'vary' || Object.hasOwn(STEADY, S.speed) ? S.speed : th.time);
     /* the spikes stand on a lattice, and every lobe carries its own piece of it along. Lobes that are joined have to agree: when two
        meet, one shifts by whole rows, which nobody can see, and what is left of the difference is eased away. So blobs join and part

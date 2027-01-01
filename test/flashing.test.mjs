@@ -94,27 +94,41 @@ test('reduced motion always has the guard', () => {
   assert.ok(E.sim.S.brake < 0.2);
 });
 
-test('only Mesmerizing Liquid Colors has a faster clock with the switch off', () => {
-  assert.deepEqual(
-    BREW_THEMES.filter((t) => t.full).map((t) => t.id),
-    ['colors'],
-  );
-  const E = brew({}, 'colors'),
-    t = BREW_THEMES.find((x) => x.id === 'colors');
-  assert.equal(E.sim.S.rate, t.full);
-  E.cfg.calm = true;
-  E.sim.step(1 / 60);
-  assert.ok(E.sim.S.rate > 0.74, 'it eases, without a jump');
-  for (let i = 0; i < 600; i++) E.sim.step(1 / 60);
-  assert.ok(Math.abs(E.sim.S.rate - t.speed) < 1e-3);
-  for (const [calm, still] of [
-    [true, false],
-    [false, true],
+test('at its own speed a theme keeps its pace with the switch off, only steady', () => {
+  const E = brew();
+  for (const t of BREW_THEMES) {
+    if (t.free) assert.ok(t.free < t.speed * 0.95, t.id);
+    for (const [calm, still, speed, rate] of [
+      [false, false, 'theme', t.free ?? t.speed],
+      [true, false, 'theme', t.speed],
+      [false, true, 'theme', t.speed],
+      [false, false, 'slow', t.speed],
+      [false, false, 'normal', t.speed],
+      [false, false, 'fast', t.speed],
+      [false, false, 'vary', t.speed],
+    ]) {
+      E.cfg.calm = calm;
+      E.sim.S.calm = still;
+      E.sim.S.speed = speed;
+      E.sim.reset(t, 5);
+      assert.equal(E.sim.S.rate, rate, [t.id, calm, still, speed].join(' '));
+    }
+  }
+});
+
+test('the switch eases the clock, without a jump', () => {
+  const t = BREW_THEMES.find((x) => x.id === 'neon'),
+    E = brew({}, t.id);
+  for (const [calm, rate] of [
+    [true, t.speed],
+    [false, t.free],
   ]) {
     E.cfg.calm = calm;
-    E.sim.S.calm = still;
-    E.sim.reset(t, 5);
-    assert.equal(E.sim.S.rate, t.speed);
+    const was = E.sim.S.rate;
+    E.sim.step(1 / 60);
+    assert.ok(Math.abs(E.sim.S.rate - was) < 0.01);
+    for (let i = 0; i < 600; i++) E.sim.step(1 / 60);
+    assert.ok(Math.abs(E.sim.S.rate - rate) < 1e-3);
   }
 });
 

@@ -16,7 +16,8 @@
     I = [0.09, 0.01, 0.8];
   const even = (l) => l.map((c, i) => [i / l.length, c]);
   /* hues: places on the ramp and how often a new body starts there. Weights: how often each behaviour comes up.
-     speed: the rate of its clock. full: that rate with Reduce flashing off, where speed is held back only for the flashes. */
+     speed: the rate of its clock. free: that rate with Reduce flashing off, at the theme's own speed only. It is the mean pace that the
+     flash guard, braking, leaves of speed (measured at 1920 x 1080, dark and light), so the scene is as fast either way, but steady. */
   const THEMES = [
     {
       id: 'bubbles',
@@ -56,6 +57,7 @@
       burst: [4.2, 6],
       time: 'vary',
       speed: 0.88,
+      free: 0.5,
       slow: 0.12,
       flow: { tide: 2, flood: 2, plow: 1.6 },
       heavy: 0.6,
@@ -101,6 +103,7 @@
       burst: [5, 7],
       time: 'normal',
       speed: 0.62,
+      free: 0.48,
       slow: 0.16,
       flow: { tide: 1, flood: 2, plow: 3 },
       heavy: 0.15,
@@ -146,7 +149,7 @@
       burst: [4, 5.5],
       time: 'slow',
       speed: 0.65,
-      full: 0.75,
+      free: 0.53,
       slow: 0.15,
       flow: { tide: 3, flood: 1, plow: 2 },
       heavy: 0.2,
@@ -190,6 +193,7 @@
       burst: [4, 5.5],
       time: 'vary',
       speed: 0.82,
+      free: 0.46,
       slow: 0.12,
       flow: { tide: 2, flood: 2.4, plow: 1 },
       heavy: 0.75,
@@ -223,6 +227,7 @@
       burst: [5, 7],
       time: 'vary',
       speed: 0.92,
+      free: 0.61,
       slow: 0.13,
       flow: { tide: 2, flood: 3.4, plow: 1 },
       heavy: 0.95,
@@ -267,6 +272,7 @@
       burst: [7, 10],
       time: 'normal',
       speed: 0.42,
+      free: 0.33,
       slow: 0.38,
       flow: { tide: 3, flood: 0.8, plow: 1.2 },
       heavy: 0,
@@ -356,6 +362,7 @@
       burst: [6, 9],
       time: 'normal',
       speed: 0.6,
+      free: 0.5,
       slow: 0.3,
       flow: { drift: 1 },
       heavy: 0,
@@ -444,6 +451,7 @@
       burst: [4.5, 6.5],
       time: 'vary',
       speed: 1.05,
+      free: 0.82,
       slow: 0.16,
       flow: { drift: 2.4, plow: 1.6 },
       heavy: 0,
